@@ -69,6 +69,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 3
       - name: Set up JDK 21
         uses: actions/setup-java@v5
         with:
@@ -112,5 +114,17 @@ jobs:
           fi
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+      - name: Compile and run the rename tests with the change
+        run: ./gradlew :app:testPlayDebugUnitTest --tests '*.filesystem.RenameOperationTest' --tests '*.filesystem.Operations*' --tests '*.filesystem.*Rename*' --stacktrace
+      - name: Results with the change
+        if: always()
+        run: grep -hE '<testsuite |<testcase |<failure ' app/build/test-results/testPlayDebugUnitTest/*.xml | cut -c1-300
+      - name: Run the new tests without the change (failures expected)
+        run: |
+          rm -rf app/build/test-results
+          git checkout HEAD~2 -- app/src/main
+          ./gradlew :app:testPlayDebugUnitTest --tests '*.filesystem.RenameOperationTest' || true
+          grep -hE '<testsuite |<testcase |<failure ' app/build/test-results/testPlayDebugUnitTest/*.xml | cut -c1-300
+          git checkout HEAD -- app/src/main
       - name: Build with Gradle
         run: ./gradlew assembleDebug --stacktrace
